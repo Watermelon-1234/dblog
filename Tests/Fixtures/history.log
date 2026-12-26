@@ -1,0 +1,10 @@
+Start-Date: 2026-12-20  21:03:11
+Commandline: apt-get install -y com.example.hello
+Install: com.example.hello:iphoneos-arm64 (1.0.0), com.example.lib:iphoneos-arm64 (2.1, automatic)
+End-Date: 2026-12-20  21:03:14
+
+Start-Date: 2026-12-22  09:15:00
+Commandline: /usr/libexec/sileo/apt-get upgrade
+Upgrade: com.example.hello:iphoneos-arm64 (1.0.0, 1.1.0)
+Remove: com.example.lib:iphoneos-arm64 (2.1)
+End-Date: 2026-12-22  09:15:20

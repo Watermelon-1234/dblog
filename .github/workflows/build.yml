@@ -1,0 +1,27 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        scheme: [rootless, rootful]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Theos
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential fakeroot git perl python3 curl ldid dpkg
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+      - name: Build ${{ matrix.scheme }}
+        run: |
+          if [ "${{ matrix.scheme }}" = rootless ]; then
+            make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          else
+            make package FINALPACKAGE=1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dblog-${{ matrix.scheme }}
+          path: packages/*.deb
