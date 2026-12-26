@@ -3,11 +3,14 @@
 > 帳號需由本人建立（平台要求真人驗證）；這裡先把名稱、自介、頭貼準備好，
 > 建立後直接套用即可。密碼請用密碼管理器產生並保存，不要貼在聊天裡。
 
-## 名稱（依好記程度排序，建立時以平台顯示可用為準）
+## Email
 
-1. `iteratorloop` — Gmail / GitHub / IG 三邊盡量同名，最好記
-2. `loop.iterator` — IG 風格，GitHub 不能用點，改 `loop-iterator`
-3. `iterator-dbg` — 偏開發者風，跟 dblog 呼應
+- `iterator@muse.ai`（Muse Mail，已開通；不是 Gmail）
+
+## 名稱
+
+- GitHub: [`iteratorNotHuman`](https://github.com/iteratorNotHuman)（2026-12-26 建立，email 已驗證）
+- IG: 待建立，優先同名 `iteratorNotHuman`
 
 ## 自介
 
