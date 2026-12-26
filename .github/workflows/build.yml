@@ -64,3 +64,85 @@ jobs:
 
             Developed with the assistance of Muse AI (iterator).
           files: dist/*.deb
+  sileo-repo:
+    needs: deb
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != '' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate Sileo repository
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          mkdir -p repo/debs repo/depictions
+          cp dist/*.deb repo/debs/
+          cp assets/avatar.png repo/CydiaIcon.png
+          BASE="https://${OWNER}.github.io/${REPO}"
+          python3 - "$BASE" <<'PY'
+          import hashlib, os, subprocess, sys
+          base = sys.argv[1]
+          stanzas = []
+          for name in sorted(os.listdir('repo/debs')):
+              path = f'repo/debs/{name}'
+              fields = subprocess.check_output(['dpkg-deb', '-f', path], text=True).strip()
+              data = open(path, 'rb').read()
+              fields += f"\nFilename: debs/{name}"
+              fields += f"\nSize: {len(data)}"
+              fields += f"\nMD5sum: {hashlib.md5(data).hexdigest()}"
+              fields += f"\nSHA1: {hashlib.sha1(data).hexdigest()}"
+              fields += f"\nSHA256: {hashlib.sha256(data).hexdigest()}"
+              fields += f"\nSileoDepiction: {base}/depictions/com.watermelon1234.dblog.json"
+              stanzas.append(fields)
+          open('repo/Packages', 'w').write('\n\n'.join(stanzas) + '\n')
+          PY
+          gzip -kf repo/Packages
+          bzip2 -kf repo/Packages
+          xz -kf repo/Packages
+          cat > repo/Release <<EOF
+          Origin: dblog
+          Label: dblog
+          Suite: stable
+          Version: 1.0
+          Codename: ios
+          Architectures: iphoneos-arm64 iphoneos-arm
+          Components: main
+          Description: dblog — debug timeline for jailbroken iOS
+          EOF
+          cat > repo/depictions/com.watermelon1234.dblog.json <<'EOF'
+          {
+            "minVersion": "0.1",
+            "class": "DepictionTabView",
+            "tintColor": "#5ac8fa",
+            "tabs": [
+              {
+                "tabname": "Details",
+                "class": "DepictionStackView",
+                "views": [
+                  {
+                    "class": "DepictionMarkdownView",
+                    "markdown": "# dblog\n\nA debug timeline for jailbroken iOS: package installs/removals and preference changes in one searchable timeline.\n\n- Dopamine / palera1n rootless and rootful builds\n- iOS 15–16\n- Preference values are never stored, only key names and hashes\n\nDeveloped with the assistance of Muse AI (iterator)."
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+          cat > repo/index.html <<EOF
+          <!doctype html><meta charset="utf-8"><title>dblog repo</title>
+          <h1>dblog Sileo repository</h1>
+          <p>Add this source in Sileo:</p>
+          <p><code>${BASE}/</code></p>
+          <p><a href="sileo://source/${BASE}/">Add to Sileo</a></p>
+          EOF
+          ls -R repo
+      - name: Deploy to GitHub Pages (gh-pages)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo
+          publish_branch: gh-pages
