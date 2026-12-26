@@ -9,7 +9,7 @@
 - [x] 2026-12-26 SwiftUI 時間軸：搜尋、篩選、詳情、匯出、資料來源診斷
 - [x] 2026-12-26 桌面解析器測試（`tools/parse_check.py` + fixtures）
 - [x] 2026-12-26 GitHub Actions：rootless + rootful 自動建置
-- [ ] push 到 GitHub（等帳號/授權；使用者會自己 merge，原始碼 + build GitHub Action 一起推）
+- [x] push 到 GitHub：iteratorNotHuman/dblog（原始碼 + build Action；空 repo 無法 fork/PR，使用者自行 merge 進 Watermelon-1234/dblog）
 - [ ] CI 第一次建置，修 Theos/Swift 編譯問題
 - [ ] 實機（iOS 16.1.2 + Dopamine）安裝測試，確認路徑與權限
 - [ ] 解析 `.gz` 輪替的 apt 紀錄
