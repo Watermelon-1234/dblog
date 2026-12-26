@@ -10,7 +10,7 @@
 - [x] 2026-12-26 桌面解析器測試（`tools/parse_check.py` + fixtures）
 - [x] 2026-12-26 GitHub Actions：rootless + rootful 自動建置
 - [x] push 到 GitHub：iteratorNotHuman/dblog（原始碼 + build Action；空 repo 無法 fork/PR，使用者自行 merge 進 Watermelon-1234/dblog）
-- [ ] CI 第一次建置，修 Theos/Swift 編譯問題
+- [x] CI build passing (rootless + rootful); manual trigger publishes .deb to GitHub Release
 - [ ] 實機（iOS 16.1.2 + Dopamine）安裝測試，確認路徑與權限
 - [ ] 解析 `.gz` 輪替的 apt 紀錄
 - [ ] App 圖示（目前用 iterator 頭貼佔位）
