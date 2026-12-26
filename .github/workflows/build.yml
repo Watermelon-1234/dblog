@@ -32,6 +32,12 @@ jobs:
           else
             make package FINALPACKAGE=1
           fi
+      - name: Rename package with scheme
+        run: |
+          for f in packages/*.deb; do
+            mv "$f" "packages/$(basename "$f" .deb)-${{ matrix.scheme }}.deb"
+          done
+          ls -la packages/
       - uses: actions/upload-artifact@v4
         with:
           name: dblog-${{ matrix.scheme }}
@@ -53,8 +59,8 @@ jobs:
           body: |
             dblog — debug timeline for jailbroken iOS (Dopamine / palera1n, iOS 15–16).
 
-            - `*_iphoneos-arm64.deb` — rootless (Dopamine, palera1n rootless)
-            - `*_iphoneos-arm.deb` — rootful
+            - `*-rootless.deb` — rootless (Dopamine, palera1n rootless)
+            - `*-rootful.deb` — rootful
 
             Developed with the assistance of Muse AI (iterator).
           files: dist/*.deb
