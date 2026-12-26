@@ -1,5 +1,5 @@
 TARGET := iphone:clang:latest:15.0
-ARCHS := arm64 arm64e
+ARCHS := arm64
 INSTALL_TARGET_PROCESSES := dblog
 ifeq ($(THEOS_PACKAGE_SCHEME),rootless)
 THEOS_PACKAGE_ARCH := iphoneos-arm64
