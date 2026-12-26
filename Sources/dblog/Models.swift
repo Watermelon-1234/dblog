@@ -5,14 +5,14 @@ enum EventKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .install: return "安裝"
-        case .remove: return "刪除"
-        case .purge: return "清除"
-        case .upgrade: return "升級"
-        case .downgrade: return "降級"
-        case .reinstall: return "重裝"
-        case .setting: return "設定"
-        case .source: return "來源"
+        case .install: return "Install"
+        case .remove: return "Remove"
+        case .purge: return "Purge"
+        case .upgrade: return "Upgrade"
+        case .downgrade: return "Downgrade"
+        case .reinstall: return "Reinstall"
+        case .setting: return "Setting"
+        case .source: return "Source"
         }
     }
     var symbol: String {

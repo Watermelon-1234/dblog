@@ -1,6 +1,6 @@
 Package: com.watermelon1234.dblog
 Name: dblog
-Version: 0.1.0
+Version: 0.1.3
 Architecture: iphoneos-arm64
 Description: Timeline of jailbreak package installs/removals and preference changes, for debugging.
 Maintainer: Watermelon-1234

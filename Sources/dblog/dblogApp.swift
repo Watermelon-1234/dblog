@@ -40,6 +40,7 @@ struct TimelineView: View {
     @State private var kind: EventKind?
     @State private var showSources = false
     @State private var shareText: String?
+    @State private var expanded: Set<String> = []
 
     var filtered: [TimelineEvent] {
         store.events.filter { e in
@@ -60,28 +61,27 @@ struct TimelineView: View {
             VStack(spacing: 0) {
                 filterBar
                 if store.loading && store.events.isEmpty {
-                    Spacer(); ProgressView("讀取紀錄中…"); Spacer()
+                    Spacer(); ProgressView("Loading records…"); Spacer()
                 } else if filtered.isEmpty {
                     Spacer()
-                    Text("沒有符合的紀錄").foregroundColor(.secondary)
+                    Text("No matching records").foregroundColor(.secondary)
                     if let w = store.warnings.first {
                         Text(w).font(.footnote).foregroundColor(.orange)
                             .multilineTextAlignment(.center).padding()
                     }
                     Spacer()
                 } else {
-                    List {
-                        ForEach(grouped, id: \.0) { day, items in
-                            Section(header: Text(day)) {
-                                ForEach(items) { event in
-                                    NavigationLink(destination: EventDetail(event: event)) {
-                                        EventRow(event: event)
-                                    }
-                                }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(grouped, id: \.0) { day, items in
+                                DaySection(day: day, items: items,
+                                           expanded: $expanded)
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
                     }
-                    .listStyle(.insetGrouped)
+                    .background(Color(.systemGroupedBackground))
                 }
             }
             .navigationTitle("dblog")
@@ -100,7 +100,7 @@ struct TimelineView: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "搜尋套件或設定鍵")
+            .searchable(text: $query, prompt: "Search packages or setting keys")
             .sheet(isPresented: $showSources) { SourcesView(sources: store.sources) }
             .sheet(item: Binding(get: { shareText.map(ShareItem.init) },
                                  set: { shareText = $0?.text })) { item in
@@ -114,7 +114,7 @@ struct TimelineView: View {
     var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                chip("全部", selected: kind == nil) { kind = nil }
+                chip("All", selected: kind == nil) { kind = nil }
                 ForEach(EventKind.allCases) { k in
                     chip(k.label, selected: kind == k) { kind = k }
                 }
@@ -132,21 +132,113 @@ struct TimelineView: View {
     }
 }
 
-struct EventRow: View {
-    let event: TimelineEvent
+struct DaySection: View {
+    let day: String
+    let items: [TimelineEvent]
+    @Binding var expanded: Set<String>
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: event.kind.symbol)
-                .foregroundColor(color).font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.title).font(.subheadline).bold().lineLimit(1)
-                Text(event.detail).font(.caption).foregroundColor(.secondary)
-                    .lineLimit(2)
-                Text(event.date, style: .time).font(.caption2)
-                    .foregroundColor(.secondary)
+        Text(day)
+            .font(.headline)
+            .padding(.top, 18).padding(.bottom, 10)
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, event in
+            TimelineCard(event: event,
+                         isFirst: index == 0,
+                         isLast: index == items.count - 1,
+                         expanded: expanded.contains(event.id)) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    if expanded.contains(event.id) {
+                        expanded.remove(event.id)
+                    } else {
+                        expanded.insert(event.id)
+                    }
+                }
             }
-        }.padding(.vertical, 2)
+        }
     }
+}
+
+struct TimelineCard: View {
+    let event: TimelineEvent
+    let isFirst: Bool
+    let isLast: Bool
+    let expanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            rail
+            card
+        }
+    }
+
+    // Vertical line with a node for this event, continuous across cards.
+    var rail: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(isFirst ? Color.clear : Color.secondary.opacity(0.35))
+                .frame(width: 2, height: 14)
+            ZStack {
+                Circle().fill(color).frame(width: 26, height: 26)
+                Image(systemName: event.kind.symbol)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+            }
+            Rectangle()
+                .fill(isLast ? Color.clear : Color.secondary.opacity(0.35))
+                .frame(width: 2)
+                .frame(maxHeight: .infinity)
+        }
+        .frame(width: 26)
+    }
+
+    var card: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(event.title).font(.subheadline).bold()
+                Spacer(minLength: 0)
+                Text(event.kind.label)
+                    .font(.caption2).bold()
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(color.opacity(0.15))
+                    .foregroundColor(color)
+                    .clipShape(Capsule())
+            }
+            Text(event.detail)
+                .font(.caption).foregroundColor(.secondary)
+                .lineLimit(expanded ? nil : 2)
+            if expanded {
+                Divider()
+                Text(event.raw)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundColor(.secondary)
+                Text(event.sourcePath)
+                    .font(.caption2).foregroundColor(.secondary)
+            }
+            HStack {
+                Text(event.date, style: .time)
+                    .font(.caption2).foregroundColor(.secondary)
+                Spacer()
+                HStack(spacing: 2) {
+                    Text(expanded ? "Collapse" : "Expand")
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }
+                .font(.caption2).foregroundColor(.accentColor)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(color.opacity(0.25), lineWidth: 1)
+        )
+        .padding(.vertical, 5)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: toggle)
+    }
+
     var color: Color {
         switch event.kind {
         case .install: return .green
@@ -161,15 +253,18 @@ struct EventRow: View {
 
 struct EventDetail: View {
     let event: TimelineEvent
+    func row(_ label: String, _ value: String) -> some View {
+        HStack { Text(label); Spacer(); Text(value).foregroundColor(.secondary) }
+    }
     var body: some View {
         List {
-            Section("事件") {
-                LabeledContent("類型", value: event.kind.label)
-                LabeledContent("時間", value: event.date.formatted())
-                if let pkg = event.packageID { LabeledContent("套件", value: pkg) }
+            Section("Event") {
+                row("Type", event.kind.label)
+                row("Time", event.date.formatted())
+                if let pkg = event.packageID { row("Package", pkg) }
             }
-            Section("詳細") { Text(event.detail).font(.callout) }
-            Section("原始紀錄") {
+            Section("Details") { Text(event.detail).font(.callout) }
+            Section("Raw record") {
                 Text(event.raw).font(.system(.caption, design: .monospaced))
                 Text(event.sourcePath).font(.caption2).foregroundColor(.secondary)
             }
@@ -190,7 +285,7 @@ struct SourcesView: View {
                         Text(s.note).font(.caption2).foregroundColor(.secondary)
                     }
                 }
-            }.navigationTitle("資料來源")
+            }.navigationTitle("Data Sources")
         }
     }
 }

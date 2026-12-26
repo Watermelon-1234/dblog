@@ -1,19 +1,30 @@
 name: build
-on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (empty = v<VERSION> from repo; set build-only to skip release)'
+        required: false
+        default: ''
+permissions:
+  contents: write
 jobs:
   deb:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       matrix:
         scheme: [rootless, rootful]
     steps:
       - uses: actions/checkout@v4
-      - name: Install Theos
-        run: |
-          brew install ldid dpkg fakeroot
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
-          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+      - uses: Randomblock1/theos-action@v1
       - name: Build ${{ matrix.scheme }}
         run: |
           if [ "${{ matrix.scheme }}" = rootless ]; then
@@ -21,7 +32,138 @@ jobs:
           else
             make package FINALPACKAGE=1
           fi
+      - name: Fix package architecture for scheme
+        run: |
+          if [ "${{ matrix.scheme }}" = rootless ]; then ARCH=iphoneos-arm64; else ARCH=iphoneos-arm; fi
+          for f in packages/*.deb; do
+            rm -rf /tmp/debroot && dpkg-deb -R "$f" /tmp/debroot
+            sed -i "s/^Architecture:.*/Architecture: $ARCH/" /tmp/debroot/DEBIAN/control
+            dpkg-deb -b /tmp/debroot "$f"
+            dpkg-deb -f "$f" Architecture
+          done
+      - name: Rename package with scheme
+        run: |
+          for f in packages/*.deb; do
+            PKG=$(dpkg-deb -f "$f" Package)
+            VER=$(dpkg-deb -f "$f" Version)
+            ARCH=$(dpkg-deb -f "$f" Architecture)
+            mv "$f" "packages/${PKG}_${VER}_${ARCH}-${{ matrix.scheme }}.deb"
+          done
+          ls -la packages/
       - uses: actions/upload-artifact@v4
         with:
           name: dblog-${{ matrix.scheme }}
           path: packages/*.deb
+  release:
+    needs: deb
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != 'build-only' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release tag
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            if [ "${{ github.ref_type }}" = tag ]; then TAG="${{ github.ref_name }}";
+            else TAG="v$(cat VERSION)"; fi
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: dblog ${{ env.RELEASE_TAG }}
+          body: |
+            dblog — debug timeline for jailbroken iOS (Dopamine / palera1n, iOS 15–16).
+
+            - `*-rootless.deb` — rootless (Dopamine, palera1n rootless)
+            - `*-rootful.deb` — rootful
+
+            Developed with the assistance of Muse AI (iterator).
+          files: dist/*.deb
+  sileo-repo:
+    needs: deb
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != 'build-only' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate Sileo repository
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          mkdir -p repo/debs repo/depictions
+          cp dist/*.deb repo/debs/
+          cp assets/avatar.png repo/CydiaIcon.png
+          BASE="https://${OWNER}.github.io/${REPO}"
+          python3 - "$BASE" <<'PY'
+          import hashlib, os, subprocess, sys
+          base = sys.argv[1]
+          stanzas = []
+          for name in sorted(os.listdir('repo/debs')):
+              path = f'repo/debs/{name}'
+              fields = subprocess.check_output(['dpkg-deb', '-f', path], text=True).strip()
+              data = open(path, 'rb').read()
+              fields += f"\nFilename: debs/{name}"
+              fields += f"\nSize: {len(data)}"
+              fields += f"\nMD5sum: {hashlib.md5(data).hexdigest()}"
+              fields += f"\nSHA1: {hashlib.sha1(data).hexdigest()}"
+              fields += f"\nSHA256: {hashlib.sha256(data).hexdigest()}"
+              fields += f"\nSileoDepiction: {base}/depictions/com.watermelon1234.dblog.json"
+              stanzas.append(fields)
+          open('repo/Packages', 'w').write('\n\n'.join(stanzas) + '\n')
+          PY
+          gzip -kf repo/Packages
+          bzip2 -kf repo/Packages
+          xz -kf repo/Packages
+          cat > repo/Release <<EOF
+          Origin: dblog
+          Label: dblog
+          Suite: stable
+          Version: 1.0
+          Codename: ios
+          Architectures: iphoneos-arm64 iphoneos-arm
+          Components: main
+          Description: dblog — debug timeline for jailbroken iOS
+          EOF
+          cat > repo/depictions/com.watermelon1234.dblog.json <<'EOF'
+          {
+            "minVersion": "0.1",
+            "class": "DepictionTabView",
+            "tintColor": "#5ac8fa",
+            "tabs": [
+              {
+                "tabname": "Details",
+                "class": "DepictionStackView",
+                "views": [
+                  {
+                    "class": "DepictionMarkdownView",
+                    "markdown": "# dblog\n\nA debug timeline for jailbroken iOS: package installs/removals and preference changes in one searchable timeline.\n\n- Dopamine / palera1n rootless and rootful builds\n- iOS 15–16\n- Preference values are never stored, only key names and hashes\n\nDeveloped with the assistance of Muse AI (iterator)."
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+          cat > repo/index.html <<EOF
+          <!doctype html><meta charset="utf-8"><title>dblog repo</title>
+          <h1>dblog Sileo repository</h1>
+          <p>Add this source in Sileo:</p>
+          <p><code>${BASE}/</code></p>
+          <p><a href="sileo://source/${BASE}/">Add to Sileo</a></p>
+          EOF
+          ls -R repo
+      - name: Deploy to GitHub Pages (gh-pages)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo
+          publish_branch: gh-pages

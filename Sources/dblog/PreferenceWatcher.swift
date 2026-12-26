@@ -26,7 +26,7 @@ enum PreferenceWatcher {
         for dir in directories {
             let names = (try? fm.contentsOfDirectory(atPath: dir)) ?? []
             statuses.append(SourceStatus(path: dir, readable: !names.isEmpty,
-                                         note: names.isEmpty ? "不存在或無權限" : "\(names.count) 個項目"))
+                                         note: names.isEmpty ? "missing or no permission" : "\(names.count) items"))
             for name in names where name.hasSuffix(".plist") {
                 let path = (dir as NSString).appendingPathComponent(name)
                 guard let data = fm.contents(atPath: path),
@@ -59,7 +59,7 @@ enum PreferenceWatcher {
             return current.files.map { path, entry in
                 TimelineEvent(date: entry.modified, kind: .source,
                               title: (path as NSString).lastPathComponent,
-                              detail: "首次掃描基準（\(entry.keys.count) 個鍵）；之後的修改會被記錄",
+                              detail: "Baseline scan (\(entry.keys.count)  keys); later changes will be recorded",
                               sourcePath: path, raw: path)
             }
         }
@@ -68,7 +68,7 @@ enum PreferenceWatcher {
             let name = (path as NSString).lastPathComponent
             guard let before = old.files[path] else {
                 events.append(TimelineEvent(date: entry.modified, kind: .setting,
-                    title: name, detail: "新增設定檔（\(entry.keys.count) 個鍵）",
+                    title: name, detail: "New preference file (\(entry.keys.count)  keys)",
                     sourcePath: path, raw: path)); continue
             }
             var changes: [String] = []
@@ -88,7 +88,7 @@ enum PreferenceWatcher {
         for path in old.files.keys where current.files[path] == nil {
             events.append(TimelineEvent(date: current.takenAt, kind: .setting,
                 title: (path as NSString).lastPathComponent,
-                detail: "設定檔已被刪除", sourcePath: path, raw: path))
+                detail: "Preference file was deleted", sourcePath: path, raw: path))
         }
         return events
     }

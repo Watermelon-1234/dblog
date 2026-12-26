@@ -45,8 +45,8 @@ enum LogLoader {
             if !found {
                 result.sources.append(SourceStatus(
                     path: paths.first ?? label, readable: false,
-                    note: "\(label)：找不到或無權限（需要越獄 + no-sandbox entitlement）"))
-                result.warnings.append("\(label) 無法讀取，時間軸可能不完整。")
+                    note: "\(label): not found or no permission (needs jailbreak + no-sandbox entitlement)"))
+                result.warnings.append("\(label)  could not be read; timeline may be incomplete.")
             }
         }
 
