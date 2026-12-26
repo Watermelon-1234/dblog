@@ -32,6 +32,15 @@ jobs:
           else
             make package FINALPACKAGE=1
           fi
+      - name: Fix package architecture for scheme
+        run: |
+          if [ "${{ matrix.scheme }}" = rootless ]; then ARCH=iphoneos-arm64; else ARCH=iphoneos-arm; fi
+          for f in packages/*.deb; do
+            rm -rf /tmp/debroot && dpkg-deb -R "$f" /tmp/debroot
+            sed -i "s/^Architecture:.*/Architecture: $ARCH/" /tmp/debroot/DEBIAN/control
+            dpkg-deb -b /tmp/debroot "$f"
+            dpkg-deb -f "$f" Architecture
+          done
       - name: Rename package with scheme
         run: |
           for f in packages/*.deb; do
