@@ -40,7 +40,7 @@ struct TimelineView: View {
     @State private var kind: EventKind?
     @State private var showSources = false
     @State private var shareText: String?
-    @State private var expanded: Set<UUID> = []
+    @State private var expanded: Set<String> = []
 
     var filtered: [TimelineEvent] {
         store.events.filter { e in
@@ -135,7 +135,7 @@ struct TimelineView: View {
 struct DaySection: View {
     let day: String
     let items: [TimelineEvent]
-    @Binding var expanded: Set<UUID>
+    @Binding var expanded: Set<String>
 
     var body: some View {
         Text(day)
