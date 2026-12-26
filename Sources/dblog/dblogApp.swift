@@ -74,23 +74,8 @@ struct TimelineView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             ForEach(grouped, id: \.0) { day, items in
-                                Text(day)
-                                    .font(.headline)
-                                    .padding(.top, 18).padding(.bottom, 10)
-                                ForEach(Array(items.enumerated()), id: \.element.id) { index, event in
-                                    TimelineCard(event: event,
-                                                 isFirst: index == 0,
-                                                 isLast: index == items.count - 1,
-                                                 expanded: expanded.contains(event.id)) {
-                                        withAnimation(.easeInOut(duration: 0.2)) {
-                                            if expanded.contains(event.id) {
-                                                expanded.remove(event.id)
-                                            } else {
-                                                expanded.insert(event.id)
-                                            }
-                                        }
-                                    }
-                                }
+                                DaySection(day: day, items: items,
+                                           expanded: $expanded)
                             }
                         }
                         .padding(.horizontal, 16)
@@ -143,6 +128,32 @@ struct TimelineView: View {
                 .background(selected ? Color.accentColor : Color.secondary.opacity(0.15))
                 .foregroundColor(selected ? .white : .primary)
                 .clipShape(Capsule())
+        }
+    }
+}
+
+struct DaySection: View {
+    let day: String
+    let items: [TimelineEvent]
+    @Binding var expanded: Set<UUID>
+
+    var body: some View {
+        Text(day)
+            .font(.headline)
+            .padding(.top, 18).padding(.bottom, 10)
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, event in
+            TimelineCard(event: event,
+                         isFirst: index == 0,
+                         isLast: index == items.count - 1,
+                         expanded: expanded.contains(event.id)) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    if expanded.contains(event.id) {
+                        expanded.remove(event.id)
+                    } else {
+                        expanded.insert(event.id)
+                    }
+                }
+            }
         }
     }
 }
