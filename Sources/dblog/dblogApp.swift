@@ -60,10 +60,10 @@ struct TimelineView: View {
             VStack(spacing: 0) {
                 filterBar
                 if store.loading && store.events.isEmpty {
-                    Spacer(); ProgressView("讀取紀錄中…"); Spacer()
+                    Spacer(); ProgressView("Loading records…"); Spacer()
                 } else if filtered.isEmpty {
                     Spacer()
-                    Text("沒有符合的紀錄").foregroundColor(.secondary)
+                    Text("No matching records").foregroundColor(.secondary)
                     if let w = store.warnings.first {
                         Text(w).font(.footnote).foregroundColor(.orange)
                             .multilineTextAlignment(.center).padding()
@@ -100,7 +100,7 @@ struct TimelineView: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "搜尋套件或設定鍵")
+            .searchable(text: $query, prompt: "Search packages or setting keys")
             .sheet(isPresented: $showSources) { SourcesView(sources: store.sources) }
             .sheet(item: Binding(get: { shareText.map(ShareItem.init) },
                                  set: { shareText = $0?.text })) { item in
@@ -114,7 +114,7 @@ struct TimelineView: View {
     var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                chip("全部", selected: kind == nil) { kind = nil }
+                chip("All", selected: kind == nil) { kind = nil }
                 ForEach(EventKind.allCases) { k in
                     chip(k.label, selected: kind == k) { kind = k }
                 }
@@ -161,15 +161,18 @@ struct EventRow: View {
 
 struct EventDetail: View {
     let event: TimelineEvent
+    func row(_ label: String, _ value: String) -> some View {
+        HStack { Text(label); Spacer(); Text(value).foregroundColor(.secondary) }
+    }
     var body: some View {
         List {
-            Section("事件") {
-                LabeledContent("類型", value: event.kind.label)
-                LabeledContent("時間", value: event.date.formatted())
-                if let pkg = event.packageID { LabeledContent("套件", value: pkg) }
+            Section("Event") {
+                row("Type", event.kind.label)
+                row("Time", event.date.formatted())
+                if let pkg = event.packageID { row("Package", pkg) }
             }
-            Section("詳細") { Text(event.detail).font(.callout) }
-            Section("原始紀錄") {
+            Section("Details") { Text(event.detail).font(.callout) }
+            Section("Raw record") {
                 Text(event.raw).font(.system(.caption, design: .monospaced))
                 Text(event.sourcePath).font(.caption2).foregroundColor(.secondary)
             }
@@ -190,7 +193,7 @@ struct SourcesView: View {
                         Text(s.note).font(.caption2).foregroundColor(.secondary)
                     }
                 }
-            }.navigationTitle("資料來源")
+            }.navigationTitle("Data Sources")
         }
     }
 }
